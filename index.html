@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Kutai</title>
+  <style>
+    body { font-family: sans-serif; max-width: 600px; margin: 40px auto; padding: 0 16px; }
+    h2 { margin-bottom: 4px; }
+    p.desc { color: #666; font-size: 14px; margin-top: 0; }
+    #chat { border: 1px solid #ccc; padding: 10px; height: 350px; overflow-y: auto; margin-bottom: 10px; border-radius: 6px; }
+    .user { color: #1a4fd6; margin: 8px 0; }
+    .ai { color: #1a7a3c; margin: 8px 0; white-space: pre-wrap; }
+    .row { display: flex; gap: 8px; }
+    #input { flex: 1; padding: 8px; }
+    button { padding: 8px 16px; }
+  </style>
+</head>
+<body>
+
+  <h2>AI Kutai</h2>
+  <p class="desc">Chat sederhana. Tambahkan kata Kutai di daftar "kamus" pada kode di bawah agar AI ikut memakainya.</p>
+
+  <div id="chat"></div>
+  <div class="row">
+    <input id="input" placeholder="Tulis pesan..." onkeydown="if(event.key==='Enter') kirim()">
+    <button onclick="kirim()">Kirim</button>
+  </div>
+
+  <script>
+    // ==== ISI KAMUS KUTAI DI SINI (opsional) ====
+    // Tambahkan baris baru sesuai format: { kata: "...", arti: "..." }
+    const kamusKutai = [
+      // { kata: "contoh", arti: "arti dalam bahasa Indonesia" },
+    ];
+
+    // ==== GANTI DENGAN API KEY ASLI DARI console.anthropic.com ====
+    const API_KEY = "ISI_API_KEY_KAMU_DI_SINI";
+
+    function buatSystemPrompt() {
+      let teks = "Kamu adalah asisten yang membantu menjawab pertanyaan seputar Bahasa Kutai (bahasa daerah Kalimantan Timur) dan hal umum lainnya. ";
+      if (kamusKutai.length > 0) {
+        teks += "Berikut kamus kata Kutai yang diketahui:\n";
+        kamusKutai.forEach(k => { teks += "- " + k.kata + ": " + k.arti + "\n"; });
+      }
+      teks += "Jika ditanya kata Kutai yang tidak ada di kamus dan kamu tidak yakin, katakan jujur tidak tahu, jangan mengarang.";
+      return teks;
+    }
+
+    async function kirim() {
+      const input = document.getElementById('input');
+      const teks = input.value.trim();
+      if (!teks) return;
+
+      document.getElementById('chat').innerHTML += `<div class="user">Kamu: ${teks}</div>`;
+      input.value = '';
+
+      document.getElementById('chat').innerHTML += `<div class="ai" id="loading">AI: mengetik...</div>`;
+      document.getElementById('chat').scrollTop = document.getElementById('chat').scrollHeight;
+
+      try {
+        const response = await fetch("https://api.anthropic.com/v1/messages", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-api-key": API_KEY,
+            "anthropic-version": "2023-06-01"
+          },
+          body: JSON.stringify({
+            model: "claude-sonnet-4-6",
+            max_tokens: 1000,
+            system: buatSystemPrompt(),
+            messages: [{ role: "user", content: teks }]
+          })
+        });
+
+        const data = await response.json();
+        document.getElementById('loading').remove();
+
+        if (data.content && data.content[0]) {
+          const jawaban = data.content[0].text;
+          document.getElementById('chat').innerHTML += `<div class="ai">AI: ${jawaban}</div>`;
+        } else {
+          document.getElementById('chat').innerHTML += `<div class="ai">AI: (gagal mendapat jawaban, cek API key kamu)</div>`;
+        }
+      } catch (e) {
+        document.getElementById('loading').remove();
+        document.getElementById('chat').innerHTML += `<div class="ai">AI: terjadi error - ${e.message}</div>`;
+      }
+
+      document.getElementById('chat').scrollTop = document.getElementById('chat').scrollHeight;
+    }
+  </script>
+
+</body>
+</html>
